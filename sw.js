@@ -11,9 +11,12 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const d = e.notification.data || {};
-  const url = new URL('./' + (d.room && d.tid ? '#chat=' + d.room + '/' + d.tid : ''), self.registration.scope).href;
+  // 대화 답장은 대화 창으로, 예약·데이터 알림은 그 방(할 일)으로 열어요
+  const chat = d.room && d.tid && (!d.kind || d.kind === 'chat');
+  const hash = chat ? '#chat=' + d.room + '/' + d.tid : d.room ? '#room=' + d.room + (d.tid ? '/' + d.tid : '') : '';
+  const url = new URL('./' + hash, self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ws) => {
-    for (const w of ws) { if ('focus' in w) { if (d.room) w.postMessage({ chat: d.room + '/' + d.tid }); return w.focus(); } }
+    for (const w of ws) { if ('focus' in w) { if (chat) w.postMessage({ chat: d.room + '/' + d.tid }); else if (d.room) w.postMessage({ room: d.room, tid: d.tid || '' }); return w.focus(); } }
     return self.clients.openWindow(url);
   }));
 });
